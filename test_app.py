@@ -44,6 +44,23 @@ class GurukrupaAppTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"course details", response.data)
 
+    def test_setup_status_does_not_expose_secrets(self):
+        response = self.client.get("/api/setup-status")
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertIn(payload["openai"], {"configured", "missing"})
+        self.assertIn(payload["twilio"], {"configured", "missing"})
+        self.assertNotIn("secret", str(payload).lower())
+
+    def test_missed_call_status_is_logged(self):
+        response = self.client.post("/voice/status", data={
+            "CallSid": "CA_TEST_MISSED",
+            "CallStatus": "no-answer",
+            "From": "+919999999999",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["status"], "ok")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -218,6 +218,26 @@ def simulate_call():
 def health():
     return jsonify({"status": "ok", "app": "Gurukrupa AI Calling Demo"})
 
+@app.route("/api/setup-status")
+def setup_status():
+    return jsonify({
+        "openai": "configured" if os.getenv("OPENAI_API_KEY") else "missing",
+        "twilio": "configured" if all((
+            os.getenv("TWILIO_ACCOUNT_SID"),
+            os.getenv("TWILIO_AUTH_TOKEN"),
+            os.getenv("TWILIO_PHONE_NUMBER"),
+        )) else "missing",
+        "public_base_url": "configured" if os.getenv("PUBLIC_BASE_URL") else "missing",
+        "browser_chat": "available",
+        "course_catalog": "available",
+        "real_voice_calls": "configured" if all((
+            os.getenv("TWILIO_ACCOUNT_SID"),
+            os.getenv("TWILIO_AUTH_TOKEN"),
+            os.getenv("TWILIO_PHONE_NUMBER"),
+            os.getenv("PUBLIC_BASE_URL"),
+        )) else "missing_setup",
+    })
+
 @app.route("/voice/inbound", methods=["POST"])
 def voice_inbound():
     response = VoiceResponse()
@@ -243,7 +263,7 @@ def ask_ai(prompt):
     api_key = os.getenv("OPENAI_API_KEY")
     course_context = get_course_context()
     if not api_key:
-        return "AI configuration is missing. Please contact the institute."
+        return course_context + " OpenAI live reply ke liye exact AI configuration chahiye."
     try:
         client = OpenAI(api_key=api_key)
         result = client.responses.create(
@@ -370,12 +390,31 @@ def place_call():
 def voice_status():
     sid = request.form.get("CallSid")
     call_status = request.form.get("CallStatus")
+    caller = request.form.get("Caller") or request.form.get("From", "").strip()
+    direction = request.form.get("Direction", "").strip()
     if sid:
         with db() as con:
             con.execute(
                 "UPDATE calls SET status=? WHERE summary LIKE ?",
                 (call_status or "Unknown", f"%{sid}%"),
             )
+            updated = con.execute(
+                "SELECT changes()",
+            ).fetchone()[0]
+            if not updated and call_status in {"no-answer", "busy", "failed"}:
+                con.execute(
+                    "INSERT INTO calls(direction,phone,student_name,purpose,status,summary,created_at) "
+                    "VALUES(?,?,?,?,?,?,?)",
+                    (
+                        "Inbound",
+                        caller,
+                        "",
+                        "Missed/incomplete call",
+                        call_status,
+                        f"Twilio call SID: {sid}",
+                        datetime.now().strftime("%Y-%m-%d %H:%M"),
+                    ),
+                )
     return jsonify({"status": "ok"})
 
 if __name__ == "__main__":
