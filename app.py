@@ -343,14 +343,16 @@ def place_call():
     name = request.form.get("student_name", "").strip()
     purpose = request.form.get("purpose", "Course enquiry")
     consent = request.form.get("consent")
-    public_base_url = os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
+    public_base_url = (
+        os.getenv("PUBLIC_BASE_URL", "").rstrip("/")
+        or request.url_root.rstrip("/")
+    )
     account_sid = os.getenv("TWILIO_ACCOUNT_SID")
     auth_token = os.getenv("TWILIO_AUTH_TOKEN")
     twilio_number = os.getenv("TWILIO_PHONE_NUMBER")
 
     missing = [
         name for name, value in (
-            ("PUBLIC_BASE_URL", public_base_url),
             ("TWILIO_ACCOUNT_SID", account_sid),
             ("TWILIO_AUTH_TOKEN", auth_token),
             ("TWILIO_PHONE_NUMBER", twilio_number),
