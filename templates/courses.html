@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block heading %}Course Catalog{% endblock %}
+{% block content %}
+<section class="panel">
+  <h2>Add or update course</h2>
+  <form id="courseForm" method="post" class="form-grid">
+    <input id="courseId" type="hidden" name="course_id" value="">
+    <label>Course name<input id="courseName" name="name" required placeholder="e.g. Python with AI"></label>
+    <label>Duration<input id="courseDuration" name="duration" placeholder="e.g. 3 months"></label>
+    <label>Fee<input id="courseFee" name="fee" placeholder="e.g. Rs. 25,000"></label>
+    <label>Eligibility<input id="courseEligibility" name="eligibility" placeholder="e.g. 12th pass"></label>
+    <label class="wide">Course details<textarea id="courseDescription" name="description" placeholder="What students will learn, batches, certification, etc."></textarea></label>
+    <label class="wide"><input id="courseActive" type="checkbox" name="is_active" value="yes" checked> Active / available for students</label>
+    <button class="btn" type="submit">Save course →</button>
+  </form>
+</section>
+<section class="panel">
+  <div class="panel-head"><div><h2>Available courses</h2><p>These details are used by AI browser chat and voice conversations.</p></div></div>
+  <div class="course-cards">
+    {% for course in courses %}
+    <article class="course-card">
+      <div class="course-card-head">
+        <h3>{{course.name}}</h3>
+        <span class="tag">{{'Active' if course.is_active else 'Inactive'}}</span>
+      </div>
+      <div class="course-details">
+        <div><small>Duration</small><strong>{{course.duration or 'Not added'}}</strong></div>
+        <div><small>Course fee</small><strong>{{course.fee or 'Not added'}}</strong></div>
+        <div><small>Eligibility</small><strong>{{course.eligibility or 'Not added'}}</strong></div>
+      </div>
+      {% if course.description %}
+      <p class="course-description">{{course.description}}</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  <div class="table-wrap">
+    <table>
+      <tr><th>Course</th><th>Duration</th><th>Fee</th><th>Eligibility</th><th>Status</th><th>Actions</th></tr>
+      {% for course in courses %}
+      <tr>
+        <td><b>{{course.name}}</b><br><small>{{course.description or '—'}}</small></td>
+        <td>{{course.duration or '—'}}</td>
+        <td>{{course.fee or '—'}}</td>
+        <td>{{course.eligibility or '—'}}</td>
+        <td><span class="tag">{{'Active' if course.is_active else 'Inactive'}}</span></td>
+        <td>
+          <button class="btn small edit-course" type="button"
+            data-id="{{course.id}}" data-name="{{course.name}}" data-duration="{{course.duration or ''}}"
+            data-fee="{{course.fee or ''}}" data-eligibility="{{course.eligibility or ''}}"
+            data-description="{{course.description or ''}}" data-active="{{course.is_active}}">Edit</button>
+          <form method="post" action="/courses/delete" style="display:inline" onsubmit="return confirm('Delete this course?')">
+            <input type="hidden" name="course_id" value="{{course.id}}">
+            <button class="btn small" type="submit" style="background:#a64a48">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="empty">No courses added yet. Add the first course above.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</section>
+<script>
+document.querySelectorAll(".edit-course").forEach(button => {
+  button.addEventListener("click", () => {
+    document.getElementById("courseId").value = button.dataset.id;
+    document.getElementById("courseName").value = button.dataset.name;
+    document.getElementById("courseDuration").value = button.dataset.duration;
+    document.getElementById("courseFee").value = button.dataset.fee;
+    document.getElementById("courseEligibility").value = button.dataset.eligibility;
+    document.getElementById("courseDescription").value = button.dataset.description;
+    document.getElementById("courseActive").checked = button.dataset.active === "1";
+    document.getElementById("courseForm").scrollIntoView({behavior:"smooth"});
+  });
+});
+</script>
+{% endblock %}

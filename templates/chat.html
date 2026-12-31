@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block heading %}AI Audio & Video Chat{% endblock %}
+{% block content %}
+<section class="chat-layout">
+  <div class="panel">
+    <div class="panel-head">
+      <div><h2>Camera preview</h2><p>Allow microphone and camera to use voice chat.</p></div>
+      <button id="startMedia" class="btn small" type="button">Start camera & mic</button>
+    </div>
+    <div class="video-box">
+      <video id="video" autoplay playsinline muted></video>
+      <span id="mediaStatus" class="tag video-status">Not started</span>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <div><h2>Talk to Gurukrupa AI</h2><p>Type or speak in Hindi / English.</p></div>
+      <button id="micButton" class="btn small" type="button">🎤 Speak</button>
+    </div>
+    <div id="chatLog" class="chat-log">
+      <div class="message ai">Namaste! Main Gurukrupa AI hoon. Aap course, admission ya fees ke baare mein poochh sakte hain.</div>
+    </div>
+    <form id="chatForm" class="chat-controls">
+      <input id="chatInput" autocomplete="off" placeholder="Apna sawal likhein..." required>
+      <button class="btn" type="submit">Send</button>
+      <button id="stopMedia" class="btn" type="button">Stop</button>
+    </form>
+  </div>
+</section>
+<script>
+const video = document.getElementById("video");
+const mediaStatus = document.getElementById("mediaStatus");
+const micButton = document.getElementById("micButton");
+const chatLog = document.getElementById("chatLog");
+const chatInput = document.getElementById("chatInput");
+const chatForm = document.getElementById("chatForm");
+let stream = null;
+
+async function startMedia() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    video.srcObject = stream;
+    mediaStatus.textContent = "Camera + mic active";
+    mediaStatus.className = "tag video-status";
+  } catch (error) {
+    mediaStatus.textContent = "Permission denied";
+    mediaStatus.className = "tag video-status";
+  }
+}
+
+function stopMedia() {
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+    stream = null;
+  }
+  video.srcObject = null;
+  mediaStatus.textContent = "Stopped";
+}
+
+function addMessage(text, type) {
+  const message = document.createElement("div");
+  message.className = "message " + type;
+  message.textContent = text;
+  chatLog.appendChild(message);
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+async function sendMessage(message) {
+  const userText = message.trim();
+  if (!userText) return;
+  addMessage(userText, "user");
+  chatInput.value = "";
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({message: userText})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "AI reply failed");
+    addMessage(data.reply, "ai");
+    speak(data.reply);
+  } catch (error) {
+    addMessage(error.message, "ai");
+  }
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "hi-IN";
+  utterance.rate = 0.95;
+  window.speechSynthesis.speak(utterance);
+}
+
+function listen() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    addMessage("Is browser mein speech recognition available nahi hai. Chrome use karein.", "ai");
+    return;
+  }
+  const recognition = new SpeechRecognition();
+  recognition.lang = "hi-IN";
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  micButton.classList.add("listening");
+  micButton.textContent = "Listening...";
+  recognition.onresult = event => sendMessage(event.results[0][0].transcript);
+  recognition.onerror = event => addMessage("Voice capture error: " + event.error, "ai");
+  recognition.onend = () => {
+    micButton.classList.remove("listening");
+    micButton.textContent = "🎤 Speak";
+  };
+  recognition.start();
+}
+
+document.getElementById("startMedia").addEventListener("click", startMedia);
+document.getElementById("stopMedia").addEventListener("click", stopMedia);
+micButton.addEventListener("click", listen);
+chatForm.addEventListener("submit", event => {
+  event.preventDefault();
+  sendMessage(chatInput.value);
+});
+</script>
+{% endblock %}
