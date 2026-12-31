@@ -220,6 +220,7 @@ def health():
 
 @app.route("/api/setup-status")
 def setup_status():
+    public_base_url = os.getenv("PUBLIC_BASE_URL", "").rstrip("/") or request.url_root.rstrip("/")
     return jsonify({
         "openai": "configured" if os.getenv("OPENAI_API_KEY") else "missing",
         "twilio": "configured" if all((
@@ -227,14 +228,14 @@ def setup_status():
             os.getenv("TWILIO_AUTH_TOKEN"),
             os.getenv("TWILIO_PHONE_NUMBER"),
         )) else "missing",
-        "public_base_url": "configured" if os.getenv("PUBLIC_BASE_URL") else "missing",
+        "public_base_url": "configured" if public_base_url else "missing",
         "browser_chat": "available",
         "course_catalog": "available",
         "real_voice_calls": "configured" if all((
             os.getenv("TWILIO_ACCOUNT_SID"),
             os.getenv("TWILIO_AUTH_TOKEN"),
             os.getenv("TWILIO_PHONE_NUMBER"),
-            os.getenv("PUBLIC_BASE_URL"),
+            public_base_url,
         )) else "missing_setup",
     })
 
